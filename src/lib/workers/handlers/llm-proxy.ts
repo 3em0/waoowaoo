@@ -1,8 +1,9 @@
 import type { Job } from 'bullmq'
-import { INTERNAL_TASK_API_BASE_URL, INTERNAL_TASK_TOKEN } from '@/lib/llm-observe/config'
+import { INTERNAL_TASK_API_BASE_URL } from '@/lib/llm-observe/config'
 import { reportTaskProgress } from '@/lib/workers/shared'
 import { assertTaskActive } from '@/lib/workers/utils'
 import { type TaskJobData, type TaskType } from '@/lib/task/types'
+import { getConfiguredInternalTaskToken, getInternalTaskTokenRejectionReason } from '@/lib/internal-task-auth'
 
 const LLM_PROXY_ROUTES: Record<string, (job: Job<TaskJobData>) => string> = {}
 
@@ -38,6 +39,11 @@ function toErrorMessage(status: number, body: unknown) {
 
 export async function handleLLMProxyTask(job: Job<TaskJobData>) {
   const route = getRouteByTaskType(job.data.type, job)
+  const internalTaskToken = getConfiguredInternalTaskToken()
+  if (!internalTaskToken) {
+    const reason = getInternalTaskTokenRejectionReason() || 'INTERNAL_TASK_TOKEN is invalid'
+    throw new Error(`${reason}; set a private non-default INTERNAL_TASK_TOKEN before running internal task proxy requests`)
+  }
   const payload = {
     ...toObject(job.data.payload),
     sync: 1,
@@ -60,13 +66,10 @@ export async function handleLLMProxyTask(job: Job<TaskJobData>) {
     'x-internal-task-type': job.data.type,
     'x-internal-target-type': job.data.targetType,
     'x-internal-target-id': job.data.targetId,
+    'x-internal-task-token': internalTaskToken,
   }
   if (job.data.episodeId) {
     headers['x-internal-episode-id'] = job.data.episodeId
-  }
-
-  if (INTERNAL_TASK_TOKEN) {
-    headers['x-internal-task-token'] = INTERNAL_TASK_TOKEN
   }
 
   const url = toAbsoluteUrl(route)

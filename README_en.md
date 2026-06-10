@@ -39,6 +39,9 @@ No need to clone the repository. Just download and run:
 # Download docker-compose.yml
 curl -O https://raw.githubusercontent.com/saturndec/waoowaoo/main/docker-compose.yml
 
+# Generate a unique internal task secret for this deployment (reuse this .env for upgrades)
+printf 'INTERNAL_TASK_TOKEN=%s\n' "$(openssl rand -hex 32)" > .env
+
 # Start all services
 docker compose up -d
 ```
@@ -59,6 +62,7 @@ docker compose up -d
 ```bash
 git clone https://github.com/saturndec/waoowaoo.git
 cd waoowaoo
+printf 'INTERNAL_TASK_TOKEN=%s\n' "$(openssl rand -hex 32)" > .env
 docker compose up -d
 ```
 

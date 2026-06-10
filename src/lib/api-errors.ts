@@ -11,6 +11,7 @@ import {
   type InternalLLMStreamStepMeta,
 } from '@/lib/llm-observe/internal-stream-context'
 import { getTaskFlowMeta } from '@/lib/llm-observe/stage-pipeline'
+import { getInternalTaskUserId, isAuthorizedInternalTaskHeaders } from '@/lib/internal-task-auth'
 
 type RouteParamValue = string | string[] | undefined
 type RouteParams = Record<string, RouteParamValue>
@@ -65,17 +66,11 @@ function parseTrueFlag(value: string | null): boolean {
 
 function buildInternalLLMStreamCallbacks(req: NextRequest): InternalLLMStreamCallbacks | null {
   if (!parseTrueFlag(req.headers.get('x-internal-task-stream'))) return null
-  const expectedToken = process.env.INTERNAL_TASK_TOKEN || ''
-  const token = req.headers.get('x-internal-task-token') || ''
-  if (expectedToken) {
-    if (token !== expectedToken) return null
-  } else if (process.env.NODE_ENV === 'production') {
-    return null
-  }
+  if (!isAuthorizedInternalTaskHeaders(req.headers)) return null
 
   const taskId = req.headers.get('x-internal-task-id') || ''
   const projectId = req.headers.get('x-internal-project-id') || ''
-  const userId = req.headers.get('x-internal-user-id') || ''
+  const userId = getInternalTaskUserId(req.headers) || ''
   const taskType = req.headers.get('x-internal-task-type') || null
   const targetType = req.headers.get('x-internal-target-type') || null
   const targetId = req.headers.get('x-internal-target-id') || null

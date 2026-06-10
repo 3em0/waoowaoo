@@ -46,6 +46,9 @@
 # 下载 docker-compose.yml
 curl -O https://raw.githubusercontent.com/saturndec/waoowaoo/main/docker-compose.yml
 
+# 生成每个部署唯一的内部任务密钥（后续升级请复用同一个 .env）
+printf 'INTERNAL_TASK_TOKEN=%s\n' "$(openssl rand -hex 32)" > .env
+
 # 启动所有服务
 docker compose up -d
 ```
@@ -66,6 +69,7 @@ docker compose up -d
 ```bash
 git clone https://github.com/saturndec/waoowaoo.git
 cd waoowaoo
+printf 'INTERNAL_TASK_TOKEN=%s\n' "$(openssl rand -hex 32)" > .env
 docker compose up -d
 ```
 

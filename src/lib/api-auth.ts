@@ -12,6 +12,7 @@ import { withPrismaRetry } from '@/lib/prisma-retry'
 import { extractModelKey } from '@/lib/config-service'
 import { getErrorSpec, type UnifiedErrorCode } from '@/lib/errors/codes'
 import { getLogContext, setLogContext } from '@/lib/logging/context'
+import { getInternalTaskUserId, isAuthorizedInternalTaskHeaders } from '@/lib/internal-task-auth'
 
 // ============================================================
 // 类型定义
@@ -35,17 +36,10 @@ function bindAuthLogContext(session: AuthSession, projectId?: string) {
 }
 
 async function getInternalTaskSession(): Promise<AuthSession | null> {
-    const expectedToken = process.env.INTERNAL_TASK_TOKEN || ''
-
     const incomingHeaders = await readHeaders()
-    const token = incomingHeaders.get('x-internal-task-token') || ''
-    const userId = incomingHeaders.get('x-internal-user-id') || ''
+    const userId = getInternalTaskUserId(incomingHeaders)
     if (!userId) return null
-    if (expectedToken) {
-        if (token !== expectedToken) return null
-    } else if (process.env.NODE_ENV === 'production') {
-        return null
-    }
+    if (!isAuthorizedInternalTaskHeaders(incomingHeaders)) return null
 
     return {
         user: {
